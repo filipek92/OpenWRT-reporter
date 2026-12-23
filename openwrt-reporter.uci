@@ -4,6 +4,12 @@
 config global 'global'
 	option enabled '1'
 	option verbose '0'
+	# Diagnostics (defaults shown)
+	# option ping_interval '30'
+	# option ping_count '3'
+	# option dns_check '1'
+	# option dns_check_domain 'google.com'
+	# option dns_interval '60'
 
 config mqtt 'mqtt'
 	option host 'mqtt.lan'
@@ -19,6 +25,10 @@ config interface 'wan'
 	option label 'StarNet'
 	option monitor_ipv4 '1'
 	option monitor_ipv6 '0'
+	# Ping targets ('gateway' = the interface's default gateway). Defaults:
+	# list ping_target 'gateway'
+	# list ping_target '1.1.1.1'
+	# option ping '0'   # disable pinging on this interface
 
 config interface 'wanb'
 	option enabled '1'

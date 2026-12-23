@@ -8,7 +8,10 @@ MQTT reporter pro OpenWRT routery s MWAN3 podporou. Odesílá telemetrii do Home
 - 🌐 **IPv4/IPv6 adresy** pro všechna rozhraní
 - 📈 **Rychlosti přenosu** (RX/TX rate)
 - 🔗 **Link status** (up/down)
-- ⚖️ **MWAN3 status** (aktivní WAN interface)
+- ⚖️ **MWAN3 status** (aktivní WAN interface, stav testovacích adres mwan3)
+- 📡 **Ping přes každé rozhraní zvlášť** (brána + internet: odezva, ztrátovost) pro diagnostiku výpadků
+- 🔎 **Kontrola DNS** (náhodné jméno přes dnsmasq, aby neodpovídala cache)
+- 💀 **MQTT Last Will** (při pádu routeru nebo skriptu se entity v HA přepnou na nedostupné)
 - 🏠 **Home Assistant Discovery** (automatická konfigurace)
 - 🔒 **Thread-safe** architektura
 - ⚙️ **UCI konfigurace** (OpenWRT native config)
@@ -108,11 +111,14 @@ python3 /usr/bin/openwrt-reporter.py --config --verbose
 ## MQTT Topiky
 
 ### Dostupnost
-- `openwrt/{interface}/availability` - online/offline
+- `openwrt/availability` - online/offline (MQTT Last Will; od 1.1 jeden topic pro všechny entity)
 
 ### Binary senzory
 - `openwrt/{interface}/status` - MWAN stav (online/offline)
 - `openwrt/{interface}/link_status` - Link stav (up/down)
+- `openwrt/{interface}/ping_{cil}_ok` - cíl odpovídá (ON/OFF)
+
+Atributy MWAN stavu: `openwrt/{interface}/mwan3` (JSON: score, lost, online_s, offline_s, track_ip)
 
 ### Senzory
 - `openwrt/{interface}/ipv4` - IPv4 adresa
@@ -121,10 +127,16 @@ python3 /usr/bin/openwrt-reporter.py --config --verbose
 - `openwrt/{interface}/tx_bytes` - Odeslané byty
 - `openwrt/{interface}/rx_rate` - Rychlost příjmu (B/s)
 - `openwrt/{interface}/tx_rate` - Rychlost odesílání (B/s)
+- `openwrt/{interface}/ping_{cil}_latency` - průměrná odezva (ms, `None` = bez odpovědi)
+- `openwrt/{interface}/ping_{cil}_loss` - ztrátovost (%)
+
+`{cil}` je `gateway` pro bránu rozhraní, jinak IP adresa s `_` místo teček a dvojteček (např. `1_1_1_1`).
 
 ### MWAN3
 - `openwrt/mwan3/active` - Aktivní WAN interface
 - `openwrt/mwan3/active_name` - Název aktivního WAN
+- `openwrt/mwan3/dns_ok` - DNS funguje (ON/OFF)
+- `openwrt/mwan3/dns_latency` - doba odpovědi DNS (ms)
 
 ## Home Assistant
 
@@ -302,6 +314,13 @@ uci set openwrt-reporter.global.enabled=1
 
 # Verbose logging
 uci set openwrt-reporter.global.verbose=1
+
+# Diagnostika (výchozí hodnoty)
+uci set openwrt-reporter.global.ping_interval=30      # s mezi měřeními jednoho cíle
+uci set openwrt-reporter.global.ping_count=3          # paketů na měření
+uci set openwrt-reporter.global.dns_check=1
+uci set openwrt-reporter.global.dns_check_domain='google.com'
+uci set openwrt-reporter.global.dns_interval=60
 ```
 
 ### MQTT nastavení
@@ -328,6 +347,15 @@ uci set openwrt-reporter.@interface[-1].type='base'
 uci set openwrt-reporter.@interface[-1].label='Třetí WAN'
 uci set openwrt-reporter.@interface[-1].monitor_ipv4=1
 uci set openwrt-reporter.@interface[-1].monitor_ipv6=0
+
+# Cíle pingu (výchozí: brána + 1.1.1.1, u virtual rozhraní brána + 2001:4860:4860::8888)
+# 'gateway' = výchozí brána rozhraní, zjistí se automaticky
+uci delete openwrt-reporter.wan.ping_target
+uci add_list openwrt-reporter.wan.ping_target='gateway'
+uci add_list openwrt-reporter.wan.ping_target='8.8.8.8'
+
+# Vypnutí pingu na rozhraní
+uci set openwrt-reporter.wanb.ping=0
 
 # Zakázání rozhraní
 uci set openwrt-reporter.wan6.enabled=0
